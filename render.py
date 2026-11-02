@@ -2,11 +2,13 @@ import torch
 import numpy as np
 from tqdm import tqdm
 import torch.nn as nn
-from torchvision.models import GoogLeNet_Weights
+from contextlib import suppress
 
-from model import googlenet, global_step_tracker
+from model import VALUE_RANGE, find_unit, global_step_tracker, load_inceptionv1
 
-global_step = 0
+
+class TargetReached(Exception):
+    pass
 
 
 def pixel_image(shape, sd=0.01):
@@ -34,10 +36,8 @@ class ParameterizedImage(nn.Module):
                  decorrelate=True,
                  decay_power=1,
                  batch=1,
-                 image_value_range=(-117/255, (255-117)/255),
                  sd=0.01,
-                 channels=3,
-                 device='cpu'):
+                 channels=3):
         super().__init__()
         h = h or w
         shape = [batch, channels, h, w]
@@ -53,8 +53,6 @@ class ParameterizedImage(nn.Module):
             self.freqs = rfft2d_freqs(h, w)
             shape = (batch, channels, 2) + self.freqs.shape
         init_val = pixel_image(shape, sd=sd)
-        self.register_buffer('low', torch.tensor(image_value_range[0], device=device))
-        self.register_buffer('high', torch.tensor(image_value_range[1], device=device))
 
         # fft
         self.freqs = rfft2d_freqs(h, w)
@@ -88,31 +86,29 @@ class ParameterizedImage(nn.Module):
             x = x / 4.0  # TODO: is that a magic constant?
 
         if self.decorrelate:
-            x_flat = x.reshape(-1, 3)
-            x_flat = torch.matmul(x_flat, self.color_correlation_normalized.t().to(x.device))
-            x = x_flat.reshape(x.shape)
+            x = torch.einsum('dc,bchw->bdhw', self.color_correlation_normalized.to(x.device), x)
 
-        x = torch.sigmoid(x)
-        scaled = self.low + x * (self.high - self.low)
-        return x, scaled
+        return torch.sigmoid(x)
 
 
 # function where we perform forward pass, extract average activation (as a single number) and return negation of it
 # negation because we have to _maximize_ the objective and _minimize_ the loss
 # so if loss will go from 15 to 7 (lowering), objective will go from -15 to -7 (growing)
 def visualize(model, image, activation, channel_nr, regularizers, transformations):
-    image_params, image_params_scaled = image()
+    image_params = image()
 
     if transformations is None:
         transformations = nn.Identity() # no-op
 
-    transformed_image = transformations(image_params_scaled)
+    transformed_image = transformations(image_params)
 
-    model(transformed_image)  # Forward pass
+    low, high = VALUE_RANGE
+    with suppress(TargetReached):
+        model(low + transformed_image * (high - low))  # Forward pass
     loss = -activation['target'][0, channel_nr].mean()
 
     for reg in regularizers:
-        loss += reg['weight'] * reg['func'](image_params_scaled)
+        loss += reg['weight'] * reg['func'](image_params)
 
     loss.backward()
     return image_params, loss.item()
@@ -129,37 +125,31 @@ def render_vis(
         thresholds=None,
         use_fixed_seed=True,
         device='cpu'):
-    global global_step
-    global_step = 0
-
     if use_fixed_seed:
         np.random.seed(0)
         torch.manual_seed(0)
 
-    layer, branch, channel_nr = tuple(channel.split(':'))
-    channel_nr = int(channel_nr)
+    layer, channel_nr = channel.split(':')
 
     if thresholds is None:
         thresholds = [1, 32, 128, 256, 2048, 2559]
 
     # init the model
-    model = googlenet(weights=GoogLeNet_Weights.IMAGENET1K_V1).eval()
-    model.to(device)
-
-    target_layer = getattr(model, layer)
+    model = load_inceptionv1().to(device)
+    target_module, channel_nr = find_unit(model, layer, int(channel_nr))
+    global_step_tracker.reset()
 
     activation = {}
 
     def get_activation():
         def hook(module, input, output):
             activation['target'] = output
+            # stop the forward pass here: the head's fixed 7x7 avg pool can't run on small (e.g. 64px) images
+            raise TargetReached
 
         return hook
 
-    if int(branch[-1]) > 1:
-        getattr(target_layer, branch)[1].bn.register_forward_hook(get_activation())
-    else:
-        getattr(target_layer, branch).bn.register_forward_hook(get_activation())
+    target_module.register_forward_hook(get_activation())
 
     images = []
     num_iterations = thresholds[-1] + 1
@@ -171,7 +161,6 @@ def render_vis(
         global_step_tracker.increment()
 
         pbar.set_postfix({'loss': f'{loss:.4f}'})
-        global_step += 1
 
         if i in thresholds:
             image.eval()
