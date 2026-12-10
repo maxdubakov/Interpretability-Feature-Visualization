@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 
-from .tasks import ExplanationKind, FeatureSet, Item, Task
+from .feature_set import ExplanationKind, FeatureSet, Item, Task
 
 SYSTEM_PROMPT = (
     "You are a judge in an interpretability experiment on an image model. You are shown an "
@@ -32,8 +32,9 @@ class Picture:
 Part = Text | Picture
 
 
+# A random FV is introduced with the same words as the real one, so the judge cannot tell them
+# apart.
 def explanation_parts(fv: Path | None, examples: list[Path]) -> list[Part]:
-    """A random FV is presented exactly like the real one, so the judge cannot tell them apart."""
     parts: list[Part] = [Text("Explanation of the feature.")]
     if fv is not None:
         parts += [
@@ -61,6 +62,5 @@ def build_prompt(feature_set: FeatureSet, item: Item, kind: ExplanationKind) -> 
 
 
 def parse_answer(text: str) -> bool | None:
-    """The last 'yes' or 'no' in the answer, or None when it has neither."""
     words = re.findall(r"\b(yes|no)\b", text.lower())
-    return words[-1] == "yes" if words else None
+    return words[-1] == "yes" if words else None  # the last one, in case the judge reasons first

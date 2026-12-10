@@ -9,14 +9,13 @@ CONTOUR_COLOR = (255, 0, 0)
 
 
 def region(activation_map: torch.Tensor, size: tuple[int, int]) -> np.ndarray:
-    """Area above half of the map's own max after bilinear upsampling: (h, w) -> bool (H, W).
-
-    `size` is the image's (width, height), as PIL reports it.
-    """
     upsampled = F.interpolate(
-        activation_map[None, None].float(), size=size[::-1], mode="bilinear", align_corners=False
-    )[0, 0]
-    return (upsampled > activation_map.max() / 2).cpu().numpy()
+        activation_map[None, None].float(),  # (h, w) -> (1, 1, h, w), as interpolate expects
+        size=size[::-1],  # PIL's (W, H) -> torch's (H, W)
+        mode="bilinear",
+        align_corners=False,
+    )[0, 0]  # (H, W)
+    return (upsampled > activation_map.max() / 2).cpu().numpy()  # (H, W), bool
 
 
 def iou(a: np.ndarray, b: np.ndarray) -> float:
@@ -24,13 +23,13 @@ def iou(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def draw_contour(image: Image.Image, mask: np.ndarray, width: int = 3) -> Image.Image:
-    pad = width
-    mask_image = ImageOps.expand(Image.fromarray(mask.astype(np.uint8) * 255), border=pad, fill=0)
+    # The padding gives a region that touches the image border a contour along that border.
+    mask_image = ImageOps.expand(Image.fromarray(mask.astype(np.uint8) * 255), border=width)
     edge = ImageChops.difference(
         mask_image.filter(ImageFilter.MaxFilter(width)),
         mask_image.filter(ImageFilter.MinFilter(width)),
     )
-    edge = edge.crop((pad, pad, pad + image.width, pad + image.height))
+    edge = edge.crop((width, width, width + image.width, width + image.height))
     marked = image.copy()
     marked.paste(CONTOUR_COLOR, mask=edge)
     return marked
@@ -44,7 +43,6 @@ def pick_decoy(
     rng: np.random.Generator,
     max_iou: float,
 ) -> tuple[int, np.ndarray, float] | None:
-    """A random candidate feature whose region overlaps the true one by at most `max_iou`."""
     for other in rng.permutation(np.asarray(candidates)):
         decoy_region = region(maps[other], size)
         overlap = iou(true_region, decoy_region)

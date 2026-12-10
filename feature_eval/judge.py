@@ -9,28 +9,31 @@ MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 
 
 class Judge(Protocol):
-    name: str
+    name: str  # names the judgements file, so different judges never mix answers
 
-    async def __call__(self, system_prompt: str, prompt: list[Part]) -> str:
-        """The judge's raw answer to one prompt."""
-        ...
+    async def __call__(self, system_prompt: str, prompt: list[Part]) -> str: ...
 
 
 class ClaudeCodeJudge:
-    """Claude through the local Claude Code CLI, using its logged-in subscription.
-
-    The judge runs with no tools, no saved session, and none of the user's settings, hooks or
-    CLAUDE.md, so it answers from the prompt alone.
-    """
-
     def __init__(self, model: str = "claude-sonnet-5-5", retries: int = 3):
         self.model = model
         self.retries = retries
         self.name = f"claude-code_{model}"
 
     async def __call__(self, system_prompt: str, prompt: list[Part]) -> str:
+        for attempt in range(self.retries - 1):
+            try:
+                return await self.ask(system_prompt, prompt)
+            except Exception:
+                await anyio.sleep(10 * 2**attempt)
+        return await self.ask(system_prompt, prompt)
+
+    async def ask(self, system_prompt: str, prompt: list[Part]) -> str:
+        # Imported here so that the package works without the SDK when another judge is used.
         from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, TextBlock, query
 
+        # No tools, no saved session and none of the user's settings, hooks or CLAUDE.md, so the
+        # judge answers from the prompt alone.
         options = ClaudeAgentOptions(
             tools=[],
             setting_sources=[],
@@ -39,33 +42,23 @@ class ClaudeCodeJudge:
             model=self.model,
             extra_args={"no-session-persistence": None},
         )
-        content = [_content_block(part) for part in prompt]
 
         async def messages():
             yield {
                 "type": "user",
-                "message": {"role": "user", "content": content},
+                "message": {"role": "user", "content": [content_block(p) for p in prompt]},
                 "parent_tool_use_id": None,
                 "session_id": "judge",
             }
 
-        for attempt in range(self.retries):
-            try:
-                text = ""
-                async for message in query(prompt=messages(), options=options):
-                    if isinstance(message, AssistantMessage):
-                        text += "".join(
-                            b.text for b in message.content if isinstance(b, TextBlock)
-                        )
-                return text
-            except Exception:
-                if attempt == self.retries - 1:
-                    raise
-                await anyio.sleep(10 * 2**attempt)
-        raise AssertionError("unreachable")
+        text = ""
+        async for message in query(prompt=messages(), options=options):
+            if isinstance(message, AssistantMessage):
+                text += "".join(b.text for b in message.content if isinstance(b, TextBlock))
+        return text
 
 
-def _content_block(part: Part) -> dict:
+def content_block(part: Part) -> dict:
     if isinstance(part, Picture):
         return {
             "type": "image",

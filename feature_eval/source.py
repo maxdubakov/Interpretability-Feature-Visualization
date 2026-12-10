@@ -5,25 +5,13 @@ from PIL import Image
 import torch
 
 
+# A host builds one source per layer (or per diffusion timestep), so examples are 0..N-1 and
+# features are 0..F-1 within it.
 class FeatureSource(Protocol):
-    """What a host repo provides: a pool of examples, the features' activations on them, and FVs.
+    def scores(self) -> np.ndarray: ...  # (N, F), for example each activation map's spatial max
 
-    Examples are indexed 0..n_examples-1 and features 0..n_features-1 within one source; a host
-    with several layers or diffusion timesteps builds one source per layer or timestep.
-    """
+    def images(self, indices: Sequence[int]) -> list[Image.Image]: ...  # RGB, in `indices` order
 
-    def scores(self) -> np.ndarray:
-        """(n_examples, n_features): each example's activation of each feature (e.g. spatial max)."""
-        ...
+    def activation_maps(self, index: int) -> torch.Tensor: ...  # (F, h, w) of one example
 
-    def images(self, indices: Sequence[int]) -> list[Image.Image]:
-        """The examples as RGB images, in the order of `indices`."""
-        ...
-
-    def activation_maps(self, index: int) -> torch.Tensor:
-        """(n_features, h, w): every feature's spatial activation map on one example."""
-        ...
-
-    def visualization(self, feature: int) -> Image.Image:
-        """The feature's visualization (FV)."""
-        ...
+    def visualization(self, feature: int) -> Image.Image: ...
