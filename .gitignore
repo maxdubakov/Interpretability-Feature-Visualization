@@ -156,3 +156,7 @@ cython_debug/
 
 # PyCharm
 .idea/
+
+# evaluation caches and outputs
+eval_cache/
+results/

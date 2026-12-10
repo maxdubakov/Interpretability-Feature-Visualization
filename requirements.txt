@@ -1,4 +1,4 @@
-anyio==4.6.0
+anyio==4.14.2
 appnope==0.1.4
 argon2-cffi==23.1.0
 argon2-cffi-bindings==21.2.0
@@ -12,6 +12,7 @@ bleach==6.1.0
 certifi==2024.8.30
 cffi==1.17.1
 charset-normalizer==3.3.2
+claude-agent-sdk==0.2.188
 comm==0.2.2
 debugpy==1.8.6
 decorator==5.1.1
@@ -25,7 +26,8 @@ fsspec==2024.9.0
 h11==0.14.0
 httpcore==1.0.5
 httpx==0.27.2
-idna==3.10
+huggingface-hub==2.4.0
+idna==3.20
 ipykernel==6.29.5
 ipython==8.27.0
 ipywidgets==8.1.5
@@ -73,6 +75,7 @@ prompt_toolkit==3.0.48
 psutil==6.0.0
 ptyprocess==0.7.0
 pure_eval==0.2.3
+pyarrow==26.0.1
 pycparser==2.22
 Pygments==2.18.0
 python-dateutil==2.9.0.post0
