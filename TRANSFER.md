@@ -22,7 +22,7 @@ explanation kinds:
 |---|---|
 | `feature_eval/` (8 files) | Copy it as it is. Change only what the move forces. |
 | `tests/` (7 files) | Copy them into a subfolder of the diffusion repo's `tests/`. They need no model. |
-| `inception_source.py` | Do not move it. It is the model for the new adapter. |
+| `inception_subject.py` | Do not move it. It is the model for the new adapter. |
 | `evaluate_inception.py` | Do not move it. It is the model for the new runner or Hydra stage. |
 | `evaluation.ipynb` | Do not move it. It shows every step, and the diffusion version can mirror it. |
 | `imagenet.py`, `fuzzing.ipynb` | Not needed. |
@@ -35,9 +35,9 @@ build_feature_set`.
 The package imports only numpy, torch, Pillow and anyio, plus `claude-agent-sdk` (imported lazily inside
 `ClaudeCodeJudge`). It never imports from the host. Keep it that way.
 
-## The host contract (`FeatureSource`)
+## The host contract (`Subject`)
 
-A host builds one source per (layer, timestep). Within one source, examples are indexed
+A host builds one subject per (layer, timestep). Within one subject, examples are indexed
 `0..n_examples-1` and features are indexed `0..n_features-1`.
 
 - **`scores() -> np.ndarray (n_examples, n_features)`:** one score per example and feature. InceptionV1 uses
@@ -157,7 +157,7 @@ There are deep dreams per channel and timestep, in a `noise` mode and a `no_nois
    - store the seeds and regenerate the roughly 150 images each feature needs;
    - run detection only for now.
 3. **Timestep.** Which timestep, or timesteps, does each feature use? The activity peaks from `s02` are the
-   obvious candidates, and there is one `FeatureSource` per timestep.
+   obvious candidates, and there is one `Subject` per timestep.
 4. **Which deep dream is "the FV".** The options are the `noise` or `no_noise` mode, and which variant.
    Several variants would need a change to `explanation_parts` and to the stored explanation folder.
 5. **Which images are "the examples".** The options are the package's top-5 by score, or the existing
@@ -179,17 +179,17 @@ There are deep dreams per channel and timestep, in a `noise` mode and a `no_nois
 1. Copy `feature_eval/` into the chosen place. Fix only imports, if any. Run `ruff check` and
    `ruff format --check` with the repo's config. Run `ty`.
 2. Add `anyio` and `claude-agent-sdk` to `pyproject.toml`. Ask whether the SDK should be an optional extra.
-3. Copy the tests and run them. `tests/conftest.py` holds `FakeSource`, a host with no model, and
+3. Copy the tests and run them. `tests/conftest.py` holds `FakeSubject`, a host with no model, and
    `tests/test_evaluate.py` holds an oracle judge. Together they run the whole package. Move
    `conftest.py`'s fixtures to wherever the diffusion repo's pytest finds them.
-4. Write the adapter `FeatureSource`, once the decisions above are settled, and test it on a few features
+4. Write the adapter `Subject`, once the decisions above are settled, and test it on a few features
    with `build_feature_set` before judging anything.
 5. Smoke-test the judge on about 8 calls, then run the full set. Watch for the region-size shortcut and for
    accuracy per decile.
 
 ## Pitfalls
 
-- `inception_source.py` sets `PYTORCH_ENABLE_MPS_FALLBACK` before torch is imported. The reason is
+- `inception_subject.py` sets `PYTORCH_ENABLE_MPS_FALLBACK` before torch is imported. The reason is
   specific to InceptionV1 on a Mac, so do not copy it.
 - `build_feature_set` deletes and rewrites the feature's folder, judgements included. Never point it at a
   folder that holds judgements you want to keep.

@@ -6,10 +6,10 @@ from feature_eval.regions import CONTOUR_COLOR
 
 
 def test_detection_asks_about_each_decile_and_about_non_activating_examples(
-    feature_set, bounds, source
+    feature_set, bounds, subject
 ):
     detection = [item for item in feature_set.items if item.task == "detection"]
-    feature_scores = source.scores()[:, 1]
+    feature_scores = subject.scores()[:, 1]
 
     assert [item.decile for item in detection] == [d for d in range(10) for _ in range(2)] + [
         None
@@ -22,10 +22,10 @@ def test_detection_asks_about_each_decile_and_about_non_activating_examples(
 
 
 def test_fuzzing_marks_half_of_each_decile_with_the_feature_and_half_with_a_decoy(
-    feature_set, bounds, source, config
+    feature_set, bounds, subject, config
 ):
     fuzzing = [item for item in feature_set.items if item.task == "fuzzing"]
-    scores = source.scores()
+    scores = subject.scores()
 
     assert [item.decile for item in fuzzing] == [d for d in range(10) for _ in range(2)]
     assert len({item.example for item in fuzzing}) == 20
@@ -43,11 +43,11 @@ def test_fuzzing_marks_half_of_each_decile_with_the_feature_and_half_with_a_deco
             )
 
 
-def test_the_top_examples_explain_the_feature_and_are_never_test_images(feature_set, source):
+def test_the_top_examples_explain_the_feature_and_are_never_test_images(feature_set, subject):
     def colour(example):
-        return source.images([example])[0].getpixel((0, 0))
+        return subject.images([example])[0].getpixel((0, 0))
 
-    top_3 = np.argsort(source.scores()[:, 1])[::-1][:3].tolist()
+    top_3 = np.argsort(subject.scores()[:, 1])[::-1][:3].tolist()
 
     assert feature_set.explanation_examples == top_3
     assert not set(top_3) & {item.example for item in feature_set.items}
@@ -65,10 +65,10 @@ def test_the_fvs_are_the_feature_and_a_random_other_feature(feature_set):
     assert random_fv.getpixel((0, 0)) == (0, 0, 10 * feature_set.random_feature)
 
 
-def test_each_test_image_shows_its_example_and_fuzzing_images_add_a_contour(feature_set, source):
+def test_each_test_image_shows_its_example_and_fuzzing_images_add_a_contour(feature_set, subject):
     for item in feature_set.items:
         colours = {colour for _, colour in Image.open(feature_set.image(item)).getcolors()}
-        example_colour = source.images([item.example])[0].getpixel((0, 0))
+        example_colour = subject.images([item.example])[0].getpixel((0, 0))
         if item.task == "detection":
             assert colours == {example_colour}
         else:
@@ -92,9 +92,9 @@ def test_each_explanation_kind_shows_its_fv_and_the_top_examples(feature_set):
 
 
 def test_building_again_gives_the_same_items_and_loading_reads_them_back(
-    feature_set, source, bounds, config, tmp_path
+    feature_set, subject, bounds, config, tmp_path
 ):
-    again = build_feature_set(source, 1, tmp_path / "again", bounds, config)
+    again = build_feature_set(subject, 1, tmp_path / "again", bounds, config)
 
     assert again.items == feature_set.items
     assert FeatureSet.load(feature_set.root) == feature_set

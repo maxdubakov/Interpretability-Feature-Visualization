@@ -4,6 +4,8 @@ import re
 
 from .feature_set import ExplanationKind, FeatureSet, Item, Task
 
+# Later, I want to conduct an experiment with reasoning included, since model thinks in tokens, too
+# we should let it think for as much as it needs to, and then, when it's ready, simply ask to call a tool "answer" with yes or no as a string
 SYSTEM_PROMPT = (
     "You are a judge in an interpretability experiment on an image model. You are shown an "
     "explanation of one feature of the model and a test image, and you answer a question about "

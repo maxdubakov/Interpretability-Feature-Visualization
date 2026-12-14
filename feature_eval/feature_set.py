@@ -9,7 +9,7 @@ import numpy as np
 
 from .regions import draw_contour, pick_decoy, region
 from .sampling import ActivationBounds, decile_pools, inactive_pool, top_examples
-from .source import FeatureSource
+from .subject import Subject
 
 Task = Literal["detection", "fuzzing"]
 TASKS: tuple[Task, ...] = ("detection", "fuzzing")
@@ -40,17 +40,18 @@ class EvalConfig:
     seed: int = 0
 
 
+# One test question: one image, asked about under every explanation kind.
 @dataclass(frozen=True)
 class Item:
-    id: str
+    id: str  # "<task>/<n>", the n-th item of its task; judgements refer to items by it
     task: Task
-    example: int
-    image: str
+    example: int  # index of the image in the dataset
+    image: str  # the test image file, relative to FeatureSet.root
     label: bool  # the correct answer
-    decile: int | None  # None for a non-activating example
-    activation: float
+    decile: int | None  # 0 (weakest) to 9 (strongest); None for a non-activating example
+    activation: float  # the example's score for this feature
     marked_feature: int | None = None  # fuzzing only, the feature whose region is drawn
-    decoy_iou: float | None = None
+    decoy_iou: float | None = None  # fuzzing decoys only, IoU of the drawn and the true region
 
 
 @dataclass(frozen=True)
@@ -85,14 +86,14 @@ class FeatureSet:
 
 
 def build_feature_set(
-    source: FeatureSource,
+    subject: Subject,
     feature: int,
     root: Path,
     bounds: ActivationBounds,
     config: EvalConfig = EvalConfig(),
 ) -> FeatureSet:
     rng = np.random.default_rng([config.seed, feature])
-    scores = source.scores()  # (N, F)
+    scores = subject.scores()  # (N, F)
     feature_scores = scores[:, feature]  # (N,)
 
     shutil.rmtree(root, ignore_errors=True)
@@ -103,16 +104,16 @@ def build_feature_set(
         int(i) for i in top_examples(feature_scores, config.n_explanation_examples)
     ]
     random_feature = int(rng.choice(np.delete(np.arange(scores.shape[1]), feature)))
-    source.visualization(feature).save(root / "explanations" / "fv.png")
-    source.visualization(random_feature).save(root / "explanations" / "random_fv.png")
-    for i, image in enumerate(source.images(explanation_examples)):
+    subject.visualization(feature).save(root / "explanations" / "fv.png")
+    subject.visualization(random_feature).save(root / "explanations" / "random_fv.png")
+    for i, image in enumerate(subject.images(explanation_examples)):
         image.save(root / "explanations" / f"example_{i}.png")
 
     # The examples shown as an explanation never appear as test images.
     pools = decile_pools(feature_scores, bounds.activating[feature], rng, explanation_examples)
     inactive = inactive_pool(feature_scores, bounds.inactive[feature], rng, explanation_examples)
-    items = detection_items(source, feature_scores, pools, inactive, root, config)
-    items += fuzzing_items(source, feature, scores, bounds, pools, rng, root, config)
+    items = detection_items(subject, feature_scores, pools, inactive, root, config)
+    items += fuzzing_items(subject, feature, scores, bounds, pools, rng, root, config)
 
     meta = {
         "feature": feature,
@@ -127,7 +128,7 @@ def build_feature_set(
 
 
 def detection_items(
-    source: FeatureSource,
+    subject: Subject,
     feature_scores: np.ndarray,
     pools: list[np.ndarray],
     inactive: np.ndarray,
@@ -136,7 +137,7 @@ def detection_items(
 ) -> list[Item]:
     chosen = [(int(i), d) for d, pool in enumerate(pools) for i in pool[: config.per_decile]]
     chosen += [(int(i), None) for i in inactive[: config.n_inactive]]
-    images = source.images([example for example, _ in chosen])
+    images = subject.images([example for example, _ in chosen])
 
     items = []
     for n, ((example, decile), image) in enumerate(zip(chosen, images)):
@@ -157,7 +158,7 @@ def detection_items(
 
 
 def fuzzing_items(
-    source: FeatureSource,
+    subject: Subject,
     feature: int,
     scores: np.ndarray,
     bounds: ActivationBounds,
@@ -168,10 +169,10 @@ def fuzzing_items(
 ) -> list[Item]:
     pools = [pool[: 3 * config.per_decile] for pool in pools]  # spares for examples with no decoy
     flat = [int(i) for pool in pools for i in pool]
-    images = dict(zip(flat, source.images(flat)))
+    images = dict(zip(flat, subject.images(flat)))
 
     def mark(example: int, is_true: bool) -> tuple[int, np.ndarray, float | None] | None:
-        maps = source.activation_maps(example)  # (F, h, w)
+        maps = subject.activation_maps(example)  # (F, h, w)
         size = images[example].size
         true_region = region(maps[feature], size)
         if is_true:

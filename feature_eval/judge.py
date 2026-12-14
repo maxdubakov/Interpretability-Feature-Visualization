@@ -14,7 +14,7 @@ class Judge(Protocol):
     async def __call__(self, system_prompt: str, prompt: list[Part]) -> str: ...
 
 
-class ClaudeCodeJudge:
+class ClaudeCodeJudge(Judge):
     def __init__(self, model: str = "claude-sonnet-5-5", retries: int = 3):
         self.model = model
         self.retries = retries

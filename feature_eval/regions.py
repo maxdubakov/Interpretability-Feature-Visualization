@@ -5,7 +5,7 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps
 import torch
 import torch.nn.functional as F
 
-CONTOUR_COLOR = (255, 0, 0)
+CONTOUR_COLOR = (255, 0, 0)  # red
 
 
 def region(activation_map: torch.Tensor, size: tuple[int, int]) -> np.ndarray:
@@ -43,9 +43,10 @@ def pick_decoy(
     rng: np.random.Generator,
     max_iou: float,
 ) -> tuple[int, np.ndarray, float] | None:
-    for other in rng.permutation(np.asarray(candidates)):
-        decoy_region = region(maps[other], size)
+    # maps & candidates must be aligned to produce feature contour from feature we choose
+    for candidate in rng.permutation(np.asarray(candidates)):
+        decoy_region = region(maps[candidate], size)
         overlap = iou(true_region, decoy_region)
         if overlap <= max_iou:
-            return int(other), decoy_region, overlap
+            return int(candidate), decoy_region, overlap
     return None

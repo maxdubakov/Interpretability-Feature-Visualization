@@ -4,7 +4,7 @@ include = [
     "feature_eval/**/*.py",
     "tests/**/*.py",
     "imagenet.py",
-    "inception_source.py",
+    "inception_subject.py",
     "evaluate_inception.py",
 ]
 
@@ -15,4 +15,4 @@ select = ["E4", "E7", "E9", "F", "I"]
 force-sort-within-sections = true
 
 [lint.per-file-ignores]
-"inception_source.py" = ["E402"]
+"inception_subject.py" = ["E402"]

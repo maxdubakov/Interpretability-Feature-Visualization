@@ -45,8 +45,6 @@ def unanswered(
     ]
 
 
-# Answers are appended as they arrive, so an interrupted run resumes where it stopped. A question
-# whose judge call fails is logged and left for the next run.
 async def judge_feature_sets(
     judge: Judge,
     feature_sets: Sequence[FeatureSet],

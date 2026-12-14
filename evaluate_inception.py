@@ -8,18 +8,20 @@ from feature_eval.evaluate import judge_feature_sets, scores, unanswered
 from feature_eval.feature_set import FeatureSet, build_feature_set
 from feature_eval.judge import ClaudeCodeJudge
 from feature_eval.sampling import ActivationBounds
-from inception_source import InceptionSource
+from inception_subject import InceptionSubject
 
 RESULTS_DIR = Path("results/eval")
 
 
-def load_or_build(source: InceptionSource, channels: list[int], rebuild: bool) -> list[FeatureSet]:
-    bounds = ActivationBounds.from_quantiles(source.scores())
+def load_or_build(
+    subject: InceptionSubject, channels: list[int], rebuild: bool
+) -> list[FeatureSet]:
+    bounds = ActivationBounds.from_quantiles(subject.scores())
     feature_sets = []
     for channel in channels:
-        root = RESULTS_DIR / source.layer / str(channel)
+        root = RESULTS_DIR / subject.layer / str(channel)
         if rebuild or not (root / "items.jsonl").exists():
-            feature_sets.append(build_feature_set(source, channel, root, bounds))
+            feature_sets.append(build_feature_set(subject, channel, root, bounds))
         else:
             feature_sets.append(FeatureSet.load(root))
     return feature_sets
@@ -34,7 +36,7 @@ def main() -> None:
     parser.add_argument("--rebuild", action="store_true", help="rebuild items, deleting answers")
     args = parser.parse_args()
 
-    feature_sets = load_or_build(InceptionSource(args.layer), args.channels, args.rebuild)
+    feature_sets = load_or_build(InceptionSubject(args.layer), args.channels, args.rebuild)
     judge = ClaudeCodeJudge(args.model)
     total = sum(len(unanswered(feature_set, judge.name)) for feature_set in feature_sets)
     with tqdm(total=total, desc="judging") as bar:

@@ -11,7 +11,7 @@ CONFIG = EvalConfig(per_decile=2, n_inactive=4, n_explanation_examples=3)
 
 # Each feature's map has a single peak at a random cell, so two features rarely overlap. Example i
 # is a plain image whose colour encodes i, and feature f's FV is a plain image coloured by f.
-class FakeSource:
+class FakeSubject:
     def __init__(self, n_examples: int = 300, n_features: int = 4, seed: int = 0):
         rng = np.random.default_rng(seed)
         self.maps = torch.zeros(n_examples, n_features, 4, 4)  # (N, F, h, w)
@@ -44,15 +44,15 @@ def config() -> EvalConfig:
 
 
 @pytest.fixture
-def source() -> FakeSource:
-    return FakeSource()
+def subject() -> FakeSubject:
+    return FakeSubject()
 
 
 @pytest.fixture
-def bounds(source) -> ActivationBounds:
-    return ActivationBounds.from_quantiles(source.scores(), activating_top=0.5)
+def bounds(subject) -> ActivationBounds:
+    return ActivationBounds.from_quantiles(subject.scores(), activating_top=0.5)
 
 
 @pytest.fixture
-def feature_set(source, bounds, tmp_path):
-    return build_feature_set(source, 1, tmp_path / "1", bounds, CONFIG)
+def feature_set(subject, bounds, tmp_path):
+    return build_feature_set(subject, 1, tmp_path / "1", bounds, CONFIG)

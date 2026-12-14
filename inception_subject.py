@@ -28,7 +28,7 @@ def default_device() -> str:
 # The channels of one post-ReLU Lucid layer such as "mixed4b", on ImageNet validation. Channel c
 # is the FV's "mixed4b_pre_relu:c": on an activating image the ReLU changes neither the spatial
 # max nor the area above half of it.
-class InceptionSource:
+class InceptionSubject:
     def __init__(self, layer: str = "mixed4b", device: str | None = None):
         self.layer = layer
         self.device = device or default_device()

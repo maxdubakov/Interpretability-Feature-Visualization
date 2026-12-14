@@ -79,7 +79,9 @@ Both folders are in `.gitignore`. An item line looks like this:
 
 ## Read in this order
 
-1. `feature_eval/source.py`. The four methods a host provides. Everything else only calls these.
+1. `feature_eval/subject.py`. The subject is the model under study: its dataset images, its features'
+   activations on them and their visualizations. Its four methods are all a host provides, and
+   everything else only calls them.
 2. `feature_eval/sampling.py`. `ActivationBounds` decides what "activating" and "non-activating" mean.
    `decile_pools` and `inactive_pool` give the shuffled pools that items are drawn from.
 3. `feature_eval/regions.py`. `region` is the half-max area, `draw_contour` draws it, and `pick_decoy`
@@ -93,8 +95,8 @@ Both folders are in `.gitignore`. An item line looks like this:
    local `claude` CLI on your subscription with no tools, no saved session and none of your settings.
 7. `feature_eval/evaluate.py`. `judge_feature_sets` asks every unanswered question, up to 8 at a time,
    and appends each answer as it arrives. `scores` turns the judgements into accuracies.
-8. `imagenet.py`, then `inception_source.py`, then `evaluate_inception.py`. The InceptionV1 host.
-9. `tests/conftest.py`, then the tests in the order above. `FakeSource` in `conftest.py` is a whole host
+8. `imagenet.py`, then `inception_subject.py`, then `evaluate_inception.py`. The InceptionV1 host.
+9. `tests/conftest.py`, then the tests in the order above. `FakeSubject` in `conftest.py` is a whole host
    in 30 lines: single-peak maps and plain images whose colour encodes the example index. Read
    `tests/test_feature_set.py` closely. Its assertions are the rules of step 6 above.
 10. `evaluation.ipynb`. It walks through every step on channel 137, then shows the results.
@@ -212,8 +214,8 @@ These came from throwaway scripts, not from code in the repository.
 
 ## Known warts
 
-- `inception_source.py` sets `PYTORCH_ENABLE_MPS_FALLBACK` before it imports torch, because mps lacks
+- `inception_subject.py` sets `PYTORCH_ENABLE_MPS_FALLBACK` before it imports torch, because mps lacks
   `avg_pool3d`. Torch reads the variable only when it is first imported, so a notebook must import
-  `inception_source` before anything that imports torch.
+  `inception_subject` before anything that imports torch.
 - pytest prints one deprecation warning from anyio's pytest plugin. Nothing fails.
 - `tf-testing.py` and `tmp.py` are staged but were never part of this work.
